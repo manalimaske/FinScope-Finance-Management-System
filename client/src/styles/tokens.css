@@ -1,0 +1,48 @@
+/*
+ * FinScope theme tokens (RGB channels so Tailwind opacity modifiers work).
+ * Palette: Arctic Powder #F1F6F4, Mystic Mint #D9E8E2, Forsythia #FFC801,
+ * Deep Saffron #FF9932, Nocturnal Expedition #114C5A, Oceanic Noir #172B36.
+ * Income/expense shades are darkened/lightened from the brief so they meet WCAG AA.
+ * contrast.test.js checks every text/background pair below in both themes.
+ */
+:root {
+  --color-background: 241 246 244; /* #F1F6F4 */
+  --color-surface: 255 255 255; /* #FFFFFF */
+  --color-surface-muted: 217 232 226; /* #D9E8E2 */
+  --color-text: 23 43 54; /* #172B36 */
+  --color-text-muted: 17 76 90; /* #114C5A */
+  --color-heading: 17 76 90; /* #114C5A */
+  --color-primary: 17 76 90; /* #114C5A */
+  --color-on-primary: 241 246 244; /* #F1F6F4 */
+  --color-accent: 255 200 1; /* #FFC801 */
+  --color-on-accent: 23 43 54; /* #172B36 */
+  --color-warning: 255 153 50; /* #FF9932 */
+  --color-on-warning: 23 43 54; /* #172B36 */
+  --color-border: 217 232 226; /* #D9E8E2 */
+  --color-income: 34 113 88; /* #227158 */
+  --color-expense: 184 50 50; /* #B83232 */
+  --color-gradient-from: 255 200 1; /* #FFC801 */
+  --color-gradient-to: 255 153 50; /* #FF9932 */
+  color-scheme: light;
+}
+
+.dark {
+  --color-background: 23 43 54; /* #172B36 */
+  --color-surface: 17 76 90; /* #114C5A */
+  --color-surface-muted: 29 58 71; /* #1D3A47 */
+  --color-text: 241 246 244; /* #F1F6F4 */
+  --color-text-muted: 217 232 226; /* #D9E8E2 */
+  --color-heading: 255 200 1; /* #FFC801 */
+  --color-primary: 255 200 1; /* #FFC801 */
+  --color-on-primary: 23 43 54; /* #172B36 */
+  --color-accent: 255 153 50; /* #FF9932 */
+  --color-on-accent: 23 43 54; /* #172B36 */
+  --color-warning: 255 153 50; /* #FF9932 */
+  --color-on-warning: 23 43 54; /* #172B36 */
+  --color-border: 31 78 92; /* #1F4E5C */
+  --color-income: 76 201 160; /* #4CC9A0 */
+  --color-expense: 255 163 163; /* #FFA3A3 */
+  --color-gradient-from: 255 200 1; /* #FFC801 */
+  --color-gradient-to: 255 153 50; /* #FF9932 */
+  color-scheme: dark;
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@finscope/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node ../scripts/run-jest.mjs",
+    "seed:admin": "node --env-file-if-exists=.env src/seeds/admin.seed.js",
+    "build": "node ../scripts/check-modules.mjs src/app.js src/config/db.js src/config/env.js"
+  },
+  "dependencies": {
+    "@finscope/shared": "0.1.0",
+    "bcrypt": "6.0.0",
+    "cookie-parser": "1.4.7",
+    "cors": "2.8.6",
+    "express": "4.22.3",
+    "express-rate-limit": "8.7.4",
+    "file-type": "22.3.0",
+    "helmet": "8.3.0",
+    "jsonwebtoken": "9.0.3",
+    "mongoose": "9.12.1",
+    "multer": "2.5.0",
+    "nodemailer": "10.5.0",
+    "pdfkit": "0.15.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "jest": "30.5.2",
+    "mongodb-memory-server": "11.3.0",
+    "supertest": "7.3.2"
+  }
+}

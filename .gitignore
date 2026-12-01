@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+*.env
+!.env.example
+# User-uploaded files (avatars, receipts) are user data, never source.
+server/uploads/
+.DS_Store

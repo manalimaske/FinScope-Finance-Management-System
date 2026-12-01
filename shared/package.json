@@ -1,0 +1,37 @@
+{
+  "name": "@finscope/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./money": "./src/money.js",
+    "./dates": "./src/dates.js",
+    "./password": "./src/password.js",
+    "./preferences": "./src/preferences.js",
+    "./categories": "./src/categories.js",
+    "./transactions": "./src/transactions.js",
+    "./search": "./src/search.js",
+    "./budgets": "./src/budgets.js",
+    "./goals": "./src/goals.js",
+    "./recurring": "./src/recurring.js",
+    "./notifications": "./src/notifications.js",
+    "./reports": "./src/reports.js",
+    "./admin": "./src/admin.js"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "test": "node ../scripts/run-jest.mjs",
+    "build": "node ../scripts/check-modules.mjs src/money.js src/dates.js src/password.js src/preferences.js src/categories.js src/transactions.js src/search.js src/budgets.js src/goals.js src/recurring.js src/notifications.js src/reports.js src/admin.js"
+  },
+  "dependencies": {
+    "date-fns": "4.4.0",
+    "date-fns-tz": "3.2.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.14.0",
+    "jest": "30.5.2"
+  }
+}

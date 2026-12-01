@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+package-lock.json
+docs/design
+docs/SPEC.md
+CLAUDE.md
+.claude
