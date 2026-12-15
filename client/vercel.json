@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://finscope-api.onrender.com/api/:path*"
+      "destination": "https://finscope-finance-management-system-2.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
