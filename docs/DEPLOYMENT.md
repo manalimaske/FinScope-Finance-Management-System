@@ -7,7 +7,7 @@ This guide covers deploying FinScope across **MongoDB Atlas** (database), **Rend
 ## Architecture Overview
 
 - **Recommended Cookie Topology (First-Party Proxy)**:
-  - **Vercel** serves the React SPA from `https://<your-app>.vercel.app` and rewrites `/api/:path*` via [`client/vercel.json`](../client/vercel.json) to your Render API (`https://<your-api>.onrender.com/api/:path*`).
+  - **Vercel** serves the React SPA from `https://<your-app>.vercel.app` and rewrites `/api/:path*` via [`vercel.json`](../vercel.json) to your Render API (`https://<your-api>.onrender.com/api/:path*`).
   - Because the browser talks only to `<your-app>.vercel.app`, `fs_at`, `fs_rt`, and `fs_csrf` cookies remain **first-party** (`COOKIE_SAMESITE=lax`, `COOKIE_SECURE=true`), and `helmet`'s `Cross-Origin-Resource-Policy: same-origin` works seamlessly for uploaded avatars and receipt images.
 - **Alternative Cross-Site Topology**:
   - If you point `VITE_API_BASE_URL` directly to `https://<your-api>.onrender.com/api` without the Vercel rewrite, you **must** set `COOKIE_SAMESITE=none`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, and add `https://<your-app>.vercel.app` to `CORS_ORIGINS`.
@@ -67,18 +67,17 @@ Use the repository's [`render.yaml`](../render.yaml) Blueprint (or configure a W
 
 ## 3. Frontend Client: Vercel
 
-1. Update [`client/vercel.json`](../client/vercel.json) so the `/api/:path*` rewrite points to your actual Render service hostname:
+1. Update [`vercel.json`](../vercel.json) (repo root) so the `/api/:path*` rewrite points to your actual Render service hostname:
    ```json
    {
      "source": "/api/:path*",
      "destination": "https://<your-render-service>.onrender.com/api/:path*"
    }
    ```
-2. Import the repository into **Vercel** with:
-   - **Root Directory**: `client`
-   - **Framework Preset**: `Vite`
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
+2. Import the repository into **Vercel** and keep the **Root Directory** as the repo root
+   (`./`). The npm workspaces need the whole repo, and `vercel.json` already sets the
+   build command (`npm run build --workspace=@finscope/client`) and output directory
+   (`client/dist`), so leave those fields on their defaults.
 3. Set Vercel Environment Variables:
    - `VITE_API_BASE_URL=/api`
 4. Deploy and confirm HTTPS is active on your custom domain or `*.vercel.app` domain.
