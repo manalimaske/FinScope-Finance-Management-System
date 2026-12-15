@@ -1,4 +1,5 @@
-import { buildTestApp, connectTestDb, disconnectTestDb } from '../helpers/app.js';
+import jwt from 'jsonwebtoken';
+import { buildTestApp, connectTestDb, disconnectTestDb, TEST_ENV } from '../helpers/app.js';
 import { createUser, TestClient } from '../helpers/auth.js';
 import { Account } from '../../src/models/Account.js';
 import { Category } from '../../src/models/Category.js';
@@ -7,6 +8,7 @@ import { Budget } from '../../src/models/Budget.js';
 import { SavingsGoal } from '../../src/models/SavingsGoal.js';
 import { RecurringRule } from '../../src/models/RecurringRule.js';
 import { Notification } from '../../src/models/Notification.js';
+import { daysAgo, daysFromNow, periodAroundNow } from '../helpers/dates.js';
 
 describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () => {
   let app;
@@ -97,14 +99,13 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
         categoryId: categoryA._id,
         type: 'expense',
         amount: 15000,
-        date: new Date('2026-11-20'),
+        date: new Date(daysAgo(2)),
         description: 'Private lunch',
       });
 
       budgetA = await Budget.create({
         userId: userA._id,
-        periodStart: new Date('2026-11-01'),
-        periodEnd: new Date('2026-11-30'),
+        ...periodAroundNow(),
         overallLimit: 1000000,
         categoryLimits: [{ categoryId: categoryA._id, limit: 200000 }],
       });
@@ -114,7 +115,7 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
         name: 'Alice Car Fund',
         targetAmount: 5000000,
         currentAmount: 100000,
-        targetDate: new Date('2027-12-31'),
+        targetDate: daysFromNow(400),
       });
 
       ruleA = await RecurringRule.create({
@@ -124,8 +125,8 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
         type: 'expense',
         amount: 25000,
         frequency: 'monthly',
-        startDate: new Date('2026-11-01'),
-        nextOccurrenceDate: new Date('2026-12-01'),
+        startDate: new Date(daysAgo(30)),
+        nextOccurrenceDate: daysFromNow(1),
         originalStartDay: 1,
         description: 'Alice Internet Subscription',
       });
@@ -228,7 +229,7 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
           categoryId: categoryA._id,
           type: 'expense',
           amount: 5000,
-          date: '2026-11-22',
+          date: daysAgo(1),
           description: 'Attempting cross-tenant category hijack',
         },
         { 'Idempotency-Key': 'hijack-key-1' },
@@ -244,7 +245,7 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
           categoryId: categoryB._id,
           type: 'income',
           amount: 5000,
-          date: '2026-11-22',
+          date: daysAgo(1),
           description: 'Attempting cross-tenant account hijack',
         },
         { 'Idempotency-Key': 'hijack-key-2' },
@@ -260,7 +261,7 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
           toAccountId: accountA._id,
           type: 'transfer',
           amount: 5000,
-          date: '2026-11-22',
+          date: daysAgo(1),
           description: 'Attempting cross-tenant transfer hijack',
         },
         { 'Idempotency-Key': 'hijack-key-3' },
@@ -288,7 +289,7 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
 
       const contribRes = await clientB.post(`/api/goals/${goalA._id}/contributions`, {
         amount: 50000,
-        date: '2026-11-25',
+        date: daysAgo(1),
       });
       expect(contribRes.status).toBe(404);
 
@@ -431,13 +432,147 @@ describe('Module 15: Security Audit – Multi-Tenant & Endpoint Hardening', () =
         accountId: acc._id,
         type: 'income',
         amount: 50000,
-        date: new Date('2026-11-15'),
+        date: new Date(daysAgo(1)),
         description: '=cmd|"/C calc"!A0',
       });
 
       const csvRes = await clientA.get('/api/reports/export/csv');
       expect(csvRes.status).toBe(200);
       expect(csvRes.text).toContain("'=cmd");
+    });
+
+    test('NoSQL injection payloads in login or queries are safely neutralized', async () => {
+      const loginInjection = await unauthClient.post('/api/auth/login', {
+        email: { $ne: null },
+        password: 'any-password-1',
+      });
+      expect(loginInjection.status).toBe(400);
+      expect(loginInjection.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('6. Upload Errors & Attachment Isolation', () => {
+    const TINY_PNG = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+
+    test('Rejects oversized receipt (>5 MB) with 400 FILE_TOO_LARGE instead of 500', async () => {
+      const over5Mb = Buffer.alloc(5 * 1024 * 1024 + 1024, 0x41);
+      const res = await clientA.upload(
+        '/api/transactions/attachments',
+        'file',
+        over5Mb,
+        'huge.png',
+      );
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('FILE_TOO_LARGE');
+    });
+
+    test('Rejects oversized avatar (>5 MB) with 400 FILE_TOO_LARGE', async () => {
+      const over5Mb = Buffer.alloc(5 * 1024 * 1024 + 1024, 0x41);
+      const res = await clientA.upload('/api/profile/avatar', 'avatar', over5Mb, 'huge-avatar.png');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('FILE_TOO_LARGE');
+    });
+
+    test('Rejects missing file upload and blocks path traversal on avatar retrieval', async () => {
+      const missingRes = await clientA.post('/api/transactions/attachments', {});
+      expect(missingRes.status).toBe(400);
+      expect(missingRes.body.error.code).toBe('NO_FILE_UPLOADED');
+
+      const traversalRes = await clientA.get('/api/profile/avatar/..%2F..%2Fpackage.json');
+      expect(traversalRes.status).toBe(404);
+    });
+
+    test('User B cannot view or delete User A uploaded receipt attachment', async () => {
+      const uploadRes = await clientA.upload(
+        '/api/transactions/attachments',
+        'file',
+        TINY_PNG,
+        'private-receipt.png',
+      );
+      expect(uploadRes.status).toBe(201);
+      const attId = uploadRes.body.data.attachment.id;
+
+      // Cross-tenant access attempts
+      const getRes = await clientB.get(`/api/transactions/attachments/${attId}`);
+      expect(getRes.status).toBe(404);
+
+      const delRes = await clientB.delete(`/api/transactions/attachments/${attId}`);
+      expect(delRes.status).toBe(404);
+
+      // Clean up by rightful owner
+      const ownerDel = await clientA.delete(`/api/transactions/attachments/${attId}`);
+      expect(ownerDel.status).toBe(200);
+    });
+  });
+
+  describe('7. Expired & Revoked Sessions', () => {
+    test('Rejects expired JWT access token with 401 UNAUTHENTICATED', async () => {
+      const expiredToken = jwt.sign(
+        { role: 'user', sid: '000000000000000000000000' },
+        TEST_ENV.JWT_ACCESS_SECRET,
+        {
+          subject: String(userA._id),
+          issuer: 'finscope',
+          audience: 'finscope-api',
+          expiresIn: -60,
+        },
+      );
+
+      const res = await unauthClient.agent
+        .get('/api/accounts')
+        .set('Cookie', `fs_at=${expiredToken}`);
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHENTICATED');
+    });
+
+    test('Revoking all sessions via logout-all immediately invalidates active client', async () => {
+      const tempUser = await createUser({
+        name: 'Session Revoke Tester',
+        email: 'revoke.sec@finscope.test',
+      });
+      const session1 = new TestClient(app);
+      const session2 = new TestClient(app);
+
+      await session1.login(tempUser.email);
+      await session2.login(tempUser.email);
+
+      // Both active
+      expect((await session2.get('/api/accounts')).status).toBe(200);
+
+      // Session 1 triggers logout-all
+      const logoutRes = await session1.post('/api/auth/logout-all', {});
+      expect(logoutRes.status).toBe(200);
+
+      // Session 2 must be rejected immediately even with its existing access token
+      const rejected = await session2.get('/api/accounts');
+      expect(rejected.status).toBe(401);
+      expect(rejected.body.error.code).toBe('UNAUTHENTICATED');
+    });
+  });
+
+  describe('8. Unauthenticated Endpoint Protection Sweep', () => {
+    test('All protected resource endpoints reject anonymous requests with 401', async () => {
+      const protectedEndpoints = [
+        '/api/profile',
+        '/api/accounts',
+        '/api/categories',
+        '/api/transactions',
+        '/api/dashboard',
+        '/api/budgets/current',
+        '/api/goals',
+        '/api/recurring',
+        '/api/notifications',
+        '/api/reports',
+        '/api/admin/dashboard',
+      ];
+
+      for (const endpoint of protectedEndpoints) {
+        const res = await unauthClient.get(endpoint);
+        expect(res.status).toBe(401);
+      }
     });
   });
 });

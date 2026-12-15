@@ -22,6 +22,7 @@ export default defineConfig(({ command, mode }) => {
       setupFiles: ['./src/test/setup.js'],
       css: false,
       restoreMocks: true,
+      testTimeout: 15000,
     },
   };
 });

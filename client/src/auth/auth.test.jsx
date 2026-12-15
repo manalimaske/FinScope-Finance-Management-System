@@ -58,7 +58,7 @@ describe('AuthProvider + route guards', () => {
   it('shows a loading state, then the protected page for a signed-in user', async () => {
     let resolve;
     vi.mocked(authApi.getMe).mockReturnValue(new Promise((r) => (resolve = r)));
-    renderRoutes(routes, { path: '/app', wrapper: withRealProvider });
+    renderRoutes(routes, { path: '/app/settings/security', wrapper: withRealProvider });
     expect(screen.getByRole('status')).toHaveTextContent('Checking your session');
 
     resolve(testUser);
@@ -80,7 +80,7 @@ describe('AuthProvider + route guards', () => {
     vi.mocked(authApi.getMe)
       .mockRejectedValueOnce(httpError(503, 'DB_UNAVAILABLE'))
       .mockResolvedValueOnce(testUser);
-    renderRoutes(routes, { path: '/app', wrapper: withRealProvider });
+    renderRoutes(routes, { path: '/app/settings/security', wrapper: withRealProvider });
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your session');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Security', level: 1 })).toBeVisible();
@@ -110,9 +110,7 @@ describe('AuthProvider + route guards', () => {
 
   it('keeps users out of the admin area and admins out of the user app', async () => {
     const asUser = renderRoutes(routes, { path: '/admin', auth: signedInAuth() });
-    await waitFor(() =>
-      expect(asUser.router.state.location.pathname).toBe('/app/settings/security'),
-    );
+    await waitFor(() => expect(asUser.router.state.location.pathname).toBe('/app/dashboard'));
     asUser.unmount();
 
     const admin = { ...testUser, role: 'admin' };
@@ -123,7 +121,7 @@ describe('AuthProvider + route guards', () => {
 
   it('sends signed-in users away from the sign-in pages', async () => {
     const { router } = renderRoutes(routes, { path: '/login', auth: signedInAuth() });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/app/settings/security'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/dashboard'));
   });
 
   it('public header shows Log in / Sign up when signed out and Open app when signed in', () => {

@@ -3,6 +3,7 @@ import { createUser, TestClient } from '../helpers/auth.js';
 import { Transaction } from '../../src/models/Transaction.js';
 import { Category } from '../../src/models/Category.js';
 import { Account } from '../../src/models/Account.js';
+import { monthRange } from '@finscope/shared/dates';
 
 describe('Report Integration Routes', () => {
   let app;
@@ -51,6 +52,11 @@ describe('Report Integration Routes', () => {
       icon: 'food',
     });
 
+    // Dated inside the current month (user timezone UTC) so the 'this_month' preset always
+    // covers them, whenever the suite runs. Seconds after the month starts, so never future.
+    const { start: monthStart } = monthRange(new Date(), 'UTC');
+    const inThisMonth = (seconds) => new Date(monthStart.getTime() + seconds * 1000);
+
     await Transaction.create([
       {
         userId: user1._id,
@@ -58,7 +64,7 @@ describe('Report Integration Routes', () => {
         amount: 50000,
         type: 'income',
         description: 'Monthly Pay',
-        date: new Date('2026-11-01T10:00:00Z'),
+        date: inThisMonth(1),
       },
       {
         userId: user1._id,
@@ -67,7 +73,7 @@ describe('Report Integration Routes', () => {
         amount: 15000,
         type: 'expense',
         description: 'Dinner with friends',
-        date: new Date('2026-11-04T19:00:00Z'),
+        date: inThisMonth(2),
       },
     ]);
   });

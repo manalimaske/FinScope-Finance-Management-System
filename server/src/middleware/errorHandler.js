@@ -16,6 +16,16 @@ function classify(error) {
   if (error?.type === 'entity.too.large') {
     return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' };
   }
+  if (error?.name === 'MulterError') {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return {
+        status: 400,
+        code: 'FILE_TOO_LARGE',
+        message: 'Uploaded file exceeds the 5 MB size limit.',
+      };
+    }
+    return { status: 400, code: 'UPLOAD_ERROR', message: 'File upload is invalid.' };
+  }
   if (error instanceof mongoose.Error.CastError) {
     return { status: 404, code: 'NOT_FOUND', message: 'Resource not found' };
   }

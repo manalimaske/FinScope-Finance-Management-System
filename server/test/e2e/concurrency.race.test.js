@@ -10,6 +10,7 @@ import { Notification } from '../../src/models/Notification.js';
 import { Session } from '../../src/models/Session.js';
 import { RefreshToken } from '../../src/models/RefreshToken.js';
 import { hashToken } from '../../src/services/token.service.js';
+import { daysAgo, periodAroundNow } from '../helpers/dates.js';
 
 describe('Module 15: Concurrency & Race Conditions', () => {
   let app;
@@ -64,7 +65,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
       categoryId: category._id,
       type: 'expense',
       amount: 4500,
-      date: '2026-11-20',
+      date: daysAgo(2),
       description: 'Single purchase with double click',
     };
 
@@ -124,7 +125,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
           toAccountId: acc2._id,
           type: 'transfer',
           amount: 50000,
-          date: '2026-11-21',
+          date: daysAgo(1),
           description: 'Alpha to Beta 1',
         },
         { 'Idempotency-Key': `transfer-a-b-1-${Date.now()}` },
@@ -137,7 +138,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
           toAccountId: acc2._id,
           type: 'transfer',
           amount: 50000,
-          date: '2026-11-21',
+          date: daysAgo(1),
           description: 'Alpha to Beta 2',
         },
         { 'Idempotency-Key': `transfer-a-b-2-${Date.now()}` },
@@ -150,7 +151,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
           toAccountId: acc1._id,
           type: 'transfer',
           amount: 20000,
-          date: '2026-11-21',
+          date: daysAgo(1),
           description: 'Beta to Alpha 1',
         },
         { 'Idempotency-Key': `transfer-b-a-1-${Date.now()}` },
@@ -163,7 +164,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
           toAccountId: acc1._id,
           type: 'transfer',
           amount: 20000,
-          date: '2026-11-21',
+          date: daysAgo(1),
           description: 'Beta to Alpha 2',
         },
         { 'Idempotency-Key': `transfer-b-a-2-${Date.now()}` },
@@ -183,8 +184,11 @@ describe('Module 15: Concurrency & Race Conditions', () => {
     const freshAlpha = accounts.find((a) => a._id === String(acc1._id));
     const freshBeta = accounts.find((a) => a._id === String(acc2._id));
 
-    // Ledger invariant: sum of balances must equal initialTotal exactly
+    // Every transfer must be applied exactly once: Alpha -100,000 +40,000, Beta the reverse.
+    expect(freshAlpha.currentBalance).toBe(500000 - 2 * 50000 + 2 * 20000);
+    expect(freshBeta.currentBalance).toBe(200000 + 2 * 50000 - 2 * 20000);
     expect(freshAlpha.currentBalance + freshBeta.currentBalance).toBe(initialTotal);
+    expect(await Transaction.countDocuments({ userId: user._id, type: 'transfer' })).toBe(4);
   });
 
   test('3. Budget Alerts: Rapid concurrent transactions do not produce duplicate threshold notifications', async () => {
@@ -207,8 +211,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
     // Monthly budget: limit 100,000 paise (Rs 1,000). 50% threshold is 50,000 paise.
     await Budget.create({
       userId: user._id,
-      periodStart: new Date('2026-11-01'),
-      periodEnd: new Date('2026-11-30'),
+      ...periodAroundNow(),
       overallLimit: 100000,
       categoryLimits: [{ categoryId: cat._id, limit: 100000 }],
     });
@@ -222,7 +225,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
         categoryId: cat._id,
         type: 'expense',
         amount: 30000,
-        date: '2026-11-15',
+        date: daysAgo(1),
         description: 'Dinner Part 1',
       },
       { 'Idempotency-Key': `budget-race-1-${Date.now()}` },
@@ -236,7 +239,7 @@ describe('Module 15: Concurrency & Race Conditions', () => {
         categoryId: cat._id,
         type: 'expense',
         amount: 30000,
-        date: '2026-11-15',
+        date: daysAgo(1),
         description: 'Dinner Part 2',
       },
       { 'Idempotency-Key': `budget-race-2-${Date.now()}` },
@@ -250,8 +253,14 @@ describe('Module 15: Concurrency & Race Conditions', () => {
       type: 'budget_threshold',
     });
 
-    // At most 2 threshold notifications (1 overall + 1 category) should exist, with no duplicate races
-    expect(notifs.length).toBeLessThanOrEqual(2);
+    // 60,000 of 100,000 crosses 50% for both the overall and the category limit: exactly one
+    // notification and one recorded alert each, even though the requests raced.
+    expect(notifs).toHaveLength(2);
+    expect(notifs.map((n) => n.data.threshold).sort()).toEqual([50, 50]);
+    expect(notifs.filter((n) => n.data.categoryId)).toHaveLength(1);
+    const budget = await Budget.findOne({ userId: user._id });
+    expect(budget.triggeredAlerts).toHaveLength(2);
+    expect(budget.triggeredAlerts.map((a) => a.threshold)).toEqual([50, 50]);
   });
 
   test('4. Refresh Token Reuse: Concurrent reuse of rotated refresh token revokes all user sessions', async () => {

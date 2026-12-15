@@ -1,153 +1,137 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as accountsApi from '../api/accounts.js';
 import * as authApi from '../api/auth.js';
 import * as budgetsApi from '../api/budgets.js';
 import * as categoriesApi from '../api/categories.js';
 import * as dashboardApi from '../api/dashboard.js';
-import * as goalsApi from '../api/goals.js';
 import * as notificationsApi from '../api/notifications.js';
 import * as recurringApi from '../api/recurring.js';
-import * as transactionsApi from '../api/transactions.js';
 import { routes } from '../routes.jsx';
 import { renderRoutes, signedInAuth } from '../test/renderWithProviders.jsx';
+
+// A brand-new user has no data anywhere. Every page must render its empty state, not crash
+// or show a blank screen. (Accounts, goals and transactions are covered in their own tests.)
 
 vi.mock('../api/auth.js');
 vi.mock('../api/accounts.js');
 vi.mock('../api/categories.js');
 vi.mock('../api/dashboard.js');
-vi.mock('../api/transactions.js');
 vi.mock('../api/budgets.js');
-vi.mock('../api/goals.js');
 vi.mock('../api/recurring.js');
 vi.mock('../api/notifications.js');
 
-describe('Module 15: Client Resilience & Zero-Data Empty States', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+const newUser = {
+  id: 'u-new',
+  name: 'New User',
+  email: 'new@finscope.test',
+  role: 'user',
+  setupCompleted: true,
+  preferences: { currency: 'INR', timezone: 'Asia/Kolkata' },
+};
 
-    vi.mocked(authApi.getMe).mockResolvedValue({
-      id: 'test-user-id',
-      name: 'Resilient Tester',
-      email: 'resilient@finscope.test',
-      role: 'user',
-      setupCompleted: true,
-      preferences: { currency: 'INR', timezone: 'Asia/Kolkata' },
-    });
+const zeroDelta = { current: 0, previous: 0, deltaPercentage: null };
 
-    vi.mocked(accountsApi.listAccounts).mockResolvedValue({ accounts: [] });
-    vi.mocked(categoriesApi.listCategories).mockResolvedValue({ categories: [] });
-    vi.mocked(notificationsApi.listNotifications).mockResolvedValue({
-      notifications: [],
-      pagination: { total: 0, page: 1, limit: 20, totalPages: 0 },
-    });
-    vi.mocked(notificationsApi.getUnreadCount).mockResolvedValue({ unreadCount: 0 });
-  });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(authApi.getMe).mockResolvedValue(newUser);
+  vi.mocked(accountsApi.listAccounts).mockResolvedValue({ accounts: [] });
+  vi.mocked(categoriesApi.listCategories).mockResolvedValue({ categories: [] });
+  vi.mocked(notificationsApi.getUnreadCount).mockResolvedValue({ unreadCount: 0 });
+});
 
-  it('1. Dashboard renders zero metrics and empty widgets without runtime exceptions', async () => {
-    vi.mocked(dashboardApi.getDashboard).mockResolvedValue({
-      period: 'this-month',
-      dateRange: {
-        startDate: '2026-11-01T00:00:00.000Z',
-        endDate: '2026-11-30T23:59:59.999Z',
-      },
+const open = (path) => renderRoutes(routes, { path, auth: signedInAuth(newUser) });
+
+describe('Zero-data empty states', () => {
+  it('Dashboard shows zero figures and empty widgets', async () => {
+    vi.mocked(dashboardApi.getDashboardSummary).mockResolvedValue({
+      dateRange: { startDate: '2026-12-01T00:00:00.000Z', endDate: '2026-12-31T23:59:59.999Z' },
       metrics: {
         totalBalance: 0,
         totalAssets: 0,
         totalLiabilities: 0,
-        income: { current: 0, previous: 0, deltaPercentage: null },
-        expenses: { current: 0, previous: 0, deltaPercentage: null },
-        netCashFlow: { current: 0, previous: 0, deltaPercentage: null },
-        savingsProgress: { active: false, message: 'No savings goals set' },
-        budgetUtilization: { active: false, message: 'No active budget' },
+        income: zeroDelta,
+        expenses: zeroDelta,
+        netCashFlow: zeroDelta,
+        savingsProgress: { active: false, message: 'No savings goals yet' },
+        budgetUtilization: { active: false, message: 'No budget for this period' },
       },
       categoryBreakdown: [],
       monthlyHistory: [],
+      spendingTrend: [],
       recentTransactions: [],
     });
 
-    renderRoutes(routes, { path: '/app', auth: signedInAuth() });
+    open('/app/dashboard');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
-    expect(screen.getByText('Total Balance')).toBeVisible();
-    expect(screen.getByText('Income')).toBeVisible();
-    expect(screen.getByText('Expenses')).toBeVisible();
-    expect(screen.getByText('Net Cash Flow')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Financial Dashboard' }),
+    ).toBeVisible();
+    expect(screen.getByText('No category expenses recorded for this period.')).toBeVisible();
+    expect(screen.getByText('No spending data for this period.')).toBeVisible();
+    expect(screen.getByText(/No transactions yet/)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('2. Transactions page renders empty state illustration and actionable buttons with 0 records', async () => {
-    vi.mocked(transactionsApi.listTransactions).mockResolvedValue({
-      transactions: [],
-      pagination: { total: 0, page: 1, limit: 20, totalPages: 0 },
+  it('Budgets invites the user to create a first budget', async () => {
+    vi.mocked(budgetsApi.getCurrentBudget).mockResolvedValue({
+      budget: null,
+      currentPeriod: {
+        periodStart: '2026-12-01T00:00:00.000Z',
+        periodEnd: '2027-01-01T00:00:00.000Z',
+      },
+    });
+    vi.mocked(budgetsApi.listBudgets).mockResolvedValue({
+      budgets: [],
+      pagination: { total: 0, page: 1, limit: 12, pages: 0 },
     });
 
-    renderRoutes(routes, { path: '/app/transactions', auth: signedInAuth() });
+    open('/app/budgets');
 
-    expect(await screen.findByRole('heading', { name: 'Transactions' })).toBeVisible();
-    expect(screen.getByText('No transactions found')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Budgets & Limits' }),
+    ).toBeVisible();
+    expect(screen.getByText('No Budget for This Period')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Configure Budget' })).toBeEnabled();
   });
 
-  it('3. Accounts page renders empty state cleanly when user has no accounts', async () => {
-    vi.mocked(accountsApi.listAccounts).mockResolvedValue({ accounts: [] });
-
-    renderRoutes(routes, { path: '/app/accounts', auth: signedInAuth() });
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeVisible();
-    expect(screen.getByText('No accounts found')).toBeVisible();
-  });
-
-  it('4. Budgets page renders empty state inviting user to create first budget', async () => {
-    vi.mocked(budgetsApi.getCurrentBudget).mockResolvedValue({ budget: null });
-    vi.mocked(budgetsApi.listBudgets).mockResolvedValue({ budgets: [] });
-
-    renderRoutes(routes, { path: '/app/budgets', auth: signedInAuth() });
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Budgets' })).toBeVisible();
-    expect(screen.getByText('No budget set for this period')).toBeVisible();
-  });
-
-  it('5. Savings Goals page renders empty state when zero goals exist', async () => {
-    vi.mocked(goalsApi.listGoals).mockResolvedValue({
-      goals: [],
-      summary: { totalSaved: 0, totalTarget: 0, overallProgress: 0, activeCount: 0 },
-    });
-    vi.mocked(goalsApi.getGoalsSummary).mockResolvedValue({
-      totalSaved: 0,
-      totalTarget: 0,
-      overallProgress: 0,
-      activeCount: 0,
+  it('Recurring shows no rules and no upcoming occurrences', async () => {
+    vi.mocked(recurringApi.listRecurringRules).mockResolvedValue({ rules: [], count: 0 });
+    vi.mocked(recurringApi.getUpcomingOccurrences).mockResolvedValue({
+      occurrences: [],
+      startDate: '2026-12-01T00:00:00.000Z',
+      endDate: '2026-12-31T00:00:00.000Z',
     });
 
-    renderRoutes(routes, { path: '/app/goals', auth: signedInAuth() });
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Savings Goals' })).toBeVisible();
-    expect(screen.getByText('No savings goals yet')).toBeVisible();
-  });
-
-  it('6. Recurring transactions page renders empty state with zero rules', async () => {
-    vi.mocked(recurringApi.listRecurringRules).mockResolvedValue({
-      rules: [],
-      stats: { totalActive: 0, totalPaused: 0, totalCancelled: 0, totalMonthlyAmount: 0 },
-    });
-    vi.mocked(recurringApi.getUpcomingOccurrences).mockResolvedValue({ occurrences: [] });
-
-    renderRoutes(routes, { path: '/app/recurring', auth: signedInAuth() });
+    open('/app/recurring');
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Recurring Transactions' }),
     ).toBeVisible();
-    expect(screen.getByText('No recurring rules found')).toBeVisible();
+    expect(await screen.findByText('No recurring rules set up yet')).toBeVisible();
+    expect(screen.getByText(/No upcoming occurrences scheduled/)).toBeVisible();
   });
 
-  it('7. Notifications page renders empty state when inbox is clean', async () => {
+  it('Notifications shows an empty inbox', async () => {
     vi.mocked(notificationsApi.listNotifications).mockResolvedValue({
       notifications: [],
-      pagination: { total: 0, page: 1, limit: 20, totalPages: 0 },
+      unreadCount: 0,
+      hasMore: false,
     });
+    vi.mocked(notificationsApi.getNotificationPreferences).mockResolvedValue({ preferences: {} });
 
-    renderRoutes(routes, { path: '/app/notifications', auth: signedInAuth() });
+    open('/app/notifications');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
-    expect(screen.getByText('No notifications')).toBeVisible();
+    expect(await screen.findByText('No notifications yet')).toBeVisible();
+  });
+
+  it('Categories shows an empty list for the active tab', async () => {
+    vi.mocked(categoriesApi.getCategoryTotals).mockResolvedValue({ totals: [] });
+
+    open('/app/categories');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+    expect(await screen.findByText('No expense categories found')).toBeVisible();
   });
 });

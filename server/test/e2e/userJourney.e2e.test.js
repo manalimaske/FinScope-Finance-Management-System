@@ -8,6 +8,7 @@ import { PASSWORD, TestClient, tokenFromEmail, uniqueEmail } from '../helpers/au
 import { USER_OWNED_MODELS } from '../../src/models/userDataRegistry.js';
 import { User } from '../../src/models/User.js';
 import { ActivityLog } from '../../src/models/ActivityLog.js';
+import { daysAgo, daysFromNow } from '../helpers/dates.js';
 
 describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
   let app;
@@ -110,8 +111,8 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
         categoryId: salaryCatId,
         type: 'income',
         amount: 10000000, // 100,000 INR
-        date: '2026-11-05',
-        description: 'November Monthly Salary',
+        date: daysAgo(3),
+        description: 'Monthly Salary',
       },
       { 'Idempotency-Key': `e2e-inc-${Date.now()}` },
     );
@@ -126,7 +127,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
         categoryId: customCatId,
         type: 'expense',
         amount: 2500000, // 25,000 INR
-        date: '2026-11-10',
+        date: daysAgo(2),
         description: 'Mechanical Keyboard and Mouse',
       },
       { 'Idempotency-Key': `e2e-exp-${Date.now()}` },
@@ -142,7 +143,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
         toAccountId: cashAccountId,
         type: 'transfer',
         amount: 500000, // 5,000 INR
-        date: '2026-11-12',
+        date: daysAgo(1),
         description: 'ATM Cash Withdrawal',
       },
       { 'Idempotency-Key': `e2e-trf-${Date.now()}` },
@@ -151,8 +152,8 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
 
     // 10. Create Monthly Budget
     const budgetRes = await client.post('/api/budgets', {
-      periodStart: '2026-11-01',
-      periodEnd: '2026-11-30',
+      periodStart: daysAgo(20),
+      periodEnd: daysFromNow(10).toISOString().slice(0, 10),
       overallLimit: 5000000, // 50,000 INR
       categoryLimits: [{ categoryId: customCatId, limit: 3000000 }],
     });
@@ -162,7 +163,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
     const goalRes = await client.post('/api/goals', {
       name: 'MacBook Pro M4',
       targetAmount: 20000000, // 200,000 INR
-      targetDate: '2027-06-30',
+      targetDate: daysFromNow(200).toISOString().slice(0, 10),
       initialSavedAmount: 2000000, // 20,000 INR
     });
     expect(goalRes.status).toBe(201);
@@ -170,7 +171,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
 
     const contribRes = await client.post(`/api/goals/${goalId}/contributions`, {
       amount: 1000000, // 10,000 INR
-      date: '2026-11-14',
+      date: daysAgo(1),
       notes: 'Mid-month savings allocation',
     });
     expect(contribRes.status).toBe(201);
@@ -182,7 +183,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
       type: 'expense',
       amount: 150000, // 1,500 INR
       frequency: 'monthly',
-      startDate: '2026-11-01',
+      startDate: daysAgo(20),
       description: 'Cloud Server VPS Hosting',
     });
     expect(ruleRes.status).toBe(201);
@@ -195,7 +196,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
     const csvRes = await client.get('/api/reports/export/csv');
     expect(csvRes.status).toBe(200);
     expect(csvRes.headers['content-type']).toContain('text/csv');
-    expect(csvRes.text).toContain('November Monthly Salary');
+    expect(csvRes.text).toContain('Monthly Salary');
 
     const pdfRes = await client.get('/api/reports/export/pdf');
     expect(pdfRes.status).toBe(200);
@@ -231,7 +232,7 @@ describe('Module 15: E2E Complete User Lifecycle & Cascade Purge', () => {
 
     // Verify the single anonymous deletion entry exists
     const anonLog = await ActivityLog.findOne({ event: 'account_deleted' });
-    expect(anonLog).toBeDefined();
+    expect(anonLog).not.toBeNull();
     expect(anonLog.userId).toBeNull();
   });
 });

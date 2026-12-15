@@ -92,7 +92,7 @@ export const routes = [
           {
             element: <AppLayout navItems={appNavItems} />,
             children: [
-              { index: true, element: <Navigate to="settings/security" replace /> },
+              { index: true, element: <Navigate to="dashboard" replace /> },
               { path: 'dashboard', element: <DashboardPage /> },
               { path: 'budgets', element: <BudgetsPage /> },
               { path: 'goals', element: <GoalsPage /> },

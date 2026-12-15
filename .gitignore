@@ -6,6 +6,8 @@ coverage/
 .env.*
 *.env
 !.env.example
-# User-uploaded files (avatars, receipts) are user data, never source.
+# User-uploaded files (avatars, receipts) and temporary test directories are never source.
+uploads/
 server/uploads/
+temp_test*/
 .DS_Store

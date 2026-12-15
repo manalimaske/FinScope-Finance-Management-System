@@ -1,24 +1,24 @@
 # FinScope – Progress
 
-| #   | Module                         | Status      | Known issues |
-| --- | ------------------------------ | ----------- | ------------ |
-| 0   | Foundation                     | Done        | None         |
-| 1   | Authentication                 | Done        | None         |
-| 2   | Profile, Preferences, Setup    | Done        | None         |
-| 3   | Financial Accounts             | Done        | None         |
-| 4   | Categories                     | Done        | None         |
-| 5   | Transactions                   | Done        | None         |
-| 6   | Search, Filters, History       | Done        | None         |
-| 7   | Dashboard                      | Done        | None         |
-| 8   | Budgets                        | Done        | None         |
-| 9   | Savings Goals                  | Done        | None         |
-| 10  | Recurring Transactions         | Done        | None         |
-| 11  | Notifications                  | Done        | None         |
-| 12  | Reports and Exports            | Done        | None         |
-| 13  | Admin Panel                    | Done        | None         |
-| 14  | Public Website                 | Done        | None         |
-| 15  | Security Audit and E2E Testing | Not started | –            |
-| 16  | Deployment and Documentation   | Not started | –            |
+| #   | Module                         | Status | Known issues |
+| --- | ------------------------------ | ------ | ------------ |
+| 0   | Foundation                     | Done   | None         |
+| 1   | Authentication                 | Done   | None         |
+| 2   | Profile, Preferences, Setup    | Done   | None         |
+| 3   | Financial Accounts             | Done   | None         |
+| 4   | Categories                     | Done   | None         |
+| 5   | Transactions                   | Done   | None         |
+| 6   | Search, Filters, History       | Done   | None         |
+| 7   | Dashboard                      | Done   | None         |
+| 8   | Budgets                        | Done   | None         |
+| 9   | Savings Goals                  | Done   | None         |
+| 10  | Recurring Transactions         | Done   | None         |
+| 11  | Notifications                  | Done   | None         |
+| 12  | Reports and Exports            | Done   | None         |
+| 13  | Admin Panel                    | Done   | None         |
+| 14  | Public Website                 | Done   | None         |
+| 15  | Security Audit and E2E Testing | Done   | None         |
+| 16  | Deployment and Documentation   | Done   | None         |
 
 ## Module 0 – Foundation (2026-11-14)
 
@@ -423,3 +423,48 @@
 - Updated `PublicLayout.jsx` with responsive desktop navigation, mobile drawer with escape/backdrop dismiss, and comprehensive 4-column footer.
 - Registered `/about`, `/features`, and `/contact` in `client/src/routes.jsx`.
 - Added `client/src/pages/public/publicPages.test.jsx` with 8 passing integration tests.
+
+## Module 15 – Security Audit and E2E Testing (2026-12-03)
+
+**Verification**
+
+- `npm run lint`: Prettier clean; ESLint 0 errors, 0 warnings across all workspaces (`shared`, `server`, `client`).
+- `npm test`: shared 197/197 (13 suites), server 395/395 (37 suites), client 246/246 (25 suites) (**838 total passing tests across 75 suites**).
+- `npm run build`: shared and server module-graph checks pass; client Vite production build bundled cleanly in 3.46s.
+- Security Audit & E2E Coverage:
+  - `server/test/e2e/security.audit.test.js` (25 tests): Cross-tenant isolation across accounts, categories, transactions, cross-account referencing, budgets, goals, recurring rules, notifications, attachments, and GDPR export; admin privacy boundary & self-deactivation prevention; CSRF token enforcement; ticket rate limiting (5 req/15 min); regex escaping & OWASP CSV formula injection neutralization; NoSQL injection rejection; upload errors (>5 MB limits, missing file, path traversal blocking); expired JWT & `logout-all` immediate session revocation; anonymous 401 sweep across all protected endpoints.
+  - `server/test/e2e/concurrency.race.test.js` (4 tests): Concurrent `Idempotency-Key` deduplication race on transaction creation; parallel bidirectional inter-account transfers preserving aggregate balance invariants; atomic budget threshold alert firing without duplicate alerts; refresh token reuse detection revoking all active sessions.
+  - `server/test/e2e/userJourney.e2e.test.js` (1 test): Full user lifecycle from registration, email verification, setup wizard, accounts, categories, income/expense/transfer ledger entries, budget alerts, goal contributions, recurring rules, notifications, CSV/PDF/summary-PDF/GDPR exports, through permanent account deletion and full cascade purge verification across `USER_OWNED_MODELS`.
+  - `server/test/e2e/db.failure.test.js` (2 tests): `/api/health` 503 reporting and central error classification of MongoDB disconnection errors (`MongoNotConnectedError`, `MongoServerSelectionError`, `MongoNetworkError`) into `503 DB_UNAVAILABLE`.
+  - `client/src/pages/resilience.test.jsx` (5 tests): Zero-data empty-state verification across Dashboard, Budgets, Recurring Transactions, Notifications, and Categories.
+
+**Audit findings fixed**
+
+- **Concurrent Idempotency Race (`server/src/services/transaction.service.js`)**: Parallel duplicate `POST /api/transactions` requests sharing the same `Idempotency-Key` could race past the pre-insert lookup and hit MongoDB's unique index (`E11000`). Added `E11000` idempotency fallback recovery so concurrent duplicates return the originally created transaction cleanly with status `200`.
+- **Concurrent Budget Alert Duplication (`server/src/services/budget.service.js`)**: Parallel expenses crossing a threshold concurrently could read stale `triggeredAlerts` and fire duplicate notifications. Switched threshold recording to an atomic `Budget.findOneAndUpdate` guarded by `$not: { $elemMatch: ... }` so each threshold fires strictly once.
+- **Database Disconnection Error Classification (`server/src/middleware/errorHandler.js`)**: Classified Mongoose/MongoDB connection/selection errors (`MongoServerSelectionError`, `MongoNotConnectedError`, `MongoNetworkError`, `MongooseServerSelectionError`) as `503 DB_UNAVAILABLE` instead of generic `500 INTERNAL_ERROR`.
+- **File Upload Error Classification (`server/src/middleware/errorHandler.js`)**: Classified `MulterError` (`LIMIT_FILE_SIZE` $\rightarrow$ `400 FILE_TOO_LARGE`, other Multer errors $\rightarrow$ `400 UPLOAD_ERROR`) so oversized receipt uploads never surface as `500 INTERNAL_ERROR`.
+
+## Module 16 – Deployment and Documentation (2026-12-08)
+
+**Verification**
+
+- `npm audit --omit=dev`: **0 production vulnerabilities** (upgraded `mongoose` to `^9.13.2`, resolving `GHSA-25v4-hrwm-qj9f` and `GHSA-xfcm-rmv3-crmq`).
+- `npm run lint`: Prettier clean; ESLint 0 errors, 0 warnings across all workspaces (`shared`, `server`, `client`).
+- `npm test`: shared 197/197 (13 suites), server 399/399 (38 suites), client 246/246 (25 suites) (**842 total passing tests across 76 suites**).
+- `npm run build`: shared and server module-graph checks pass; client Vite production build succeeds.
+- `npm run verify:deploy http://localhost:5173`: All 11 live post-deploy smoke checks passed against local server + Vite proxy (`/api/health`, `/api/csrf-token`, `/api/announcements/active`, `/api/accounts` `401` guard, and 7 SPA routes).
+
+**Deliverables**
+
+- **Deployment Configurations**:
+  - `client/vercel.json`: `/api/:path*` rewrite rule for first-party cookies over HTTPS, SPA `index.html` fallback routing, and immutable caching headers for `/assets/*`.
+  - `render.yaml`: Render Web Service blueprint for `@finscope/server` (Node 24, `/api/health` check, persistent disk mount for `server/uploads`, and production env declarations).
+- **Production Hardening**:
+  - `server/src/seeds/admin.seed.js`: Removed `config.mongoUri` from stdout logging and enforced explicit `ADMIN_EMAIL` / `ADMIN_PASSWORD` in production.
+  - `server/src/config/db.js`: Scoped custom DNS servers to `win32` so Linux/Render containers preserve native platform DNS resolution.
+  - `server/.env.example`: Documented `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` seed variables.
+- **Verification & Documentation**:
+  - `server/test/integration/deployment.test.js` (4 tests): Verified `NODE_ENV=production` fail-safes, `HttpOnly; Secure; SameSite=None` cross-site cookies behind `TRUST_PROXY=1`, `CORS_ORIGINS` allowlist/preflight headers, and production seed credential checks.
+  - `scripts/verify-deploy.mjs` (`npm run verify:deploy`): Automated post-deployment HTTP & SPA verification script.
+  - `README.md` & `docs/DEPLOYMENT.md`: Full project overview, architecture diagram, feature breakdown, setup guide, env var reference, npm scripts, complete API reference, MongoDB Atlas backup setup, Render/Vercel runbook, and post-deploy verification checklist.

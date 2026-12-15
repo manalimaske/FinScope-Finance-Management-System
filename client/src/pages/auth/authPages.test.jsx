@@ -110,7 +110,7 @@ describe('LoginPage', () => {
       password: 'secret-pass-1',
       reactivate: true,
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/app/settings/security'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/app/dashboard'));
   });
 
   it('lets an unverified user request a new verification link', async () => {

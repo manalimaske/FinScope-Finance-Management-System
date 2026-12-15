@@ -84,7 +84,6 @@ export function createBudgetService({ notificationService } = {}) {
    * Evaluates alert thresholds against current spending and registers new triggers.
    */
   async function evaluateAlerts(budget, stats, meta = {}) {
-    let modified = false;
     const triggeredSet = new Set(
       budget.triggeredAlerts.map(
         (a) => `${a.categoryId ? String(a.categoryId) : 'overall'}:${a.threshold}`,
@@ -101,11 +100,10 @@ export function createBudgetService({ notificationService } = {}) {
         const updated = await Budget.findOneAndUpdate(
           {
             _id: budget._id,
-            triggeredAlerts: {
-              $not: {
-                $elemMatch: { categoryId: null, threshold: t },
-              },
-            },
+            // Server-built operator: marked trusted so sanitizeFilter keeps it an operator.
+            triggeredAlerts: mongoose.trusted({
+              $not: { $elemMatch: { categoryId: null, threshold: t } },
+            }),
           },
           {
             $push: {
@@ -133,8 +131,6 @@ export function createBudgetService({ notificationService } = {}) {
               budgetId: budget._id,
               categoryId: null,
               threshold: t,
-              spent: stats.overall.spent,
-              limit: budget.overallLimit,
             },
           });
 
@@ -178,11 +174,9 @@ export function createBudgetService({ notificationService } = {}) {
             const updated = await Budget.findOneAndUpdate(
               {
                 _id: budget._id,
-                triggeredAlerts: {
-                  $not: {
-                    $elemMatch: { categoryId: targetCatId, threshold: t },
-                  },
-                },
+                triggeredAlerts: mongoose.trusted({
+                  $not: { $elemMatch: { categoryId: targetCatId, threshold: t } },
+                }),
               },
               {
                 $push: {
@@ -210,8 +204,6 @@ export function createBudgetService({ notificationService } = {}) {
                   budgetId: budget._id,
                   categoryId: targetCatId,
                   threshold: t,
-                  spent: catSpent,
-                  limit: effectiveLimit,
                 },
               });
 
@@ -219,7 +211,9 @@ export function createBudgetService({ notificationService } = {}) {
                 const type = t >= 100 ? 'budget_exceeded' : 'budget_threshold';
                 const catName = cl.categoryId?.name || 'Category';
                 const title =
-                  t >= 100 ? `${catName} Budget Exceeded!` : `${catName} Budget Alert: ${t}% Reached`;
+                  t >= 100
+                    ? `${catName} Budget Exceeded!`
+                    : `${catName} Budget Alert: ${t}% Reached`;
                 const message = `Your spending for "${catName}" has reached ${t}% of its limit.`;
                 await notificationService.notifyUser({
                   userId: budget.userId,

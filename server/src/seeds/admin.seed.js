@@ -4,19 +4,26 @@ import bcrypt from 'bcrypt';
 import { loadConfig } from '../config/env.js';
 import { User } from '../models/User.js';
 
-// Configure reliable DNS servers for SRV record resolution on Windows / restricted local resolvers
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch {
-  // Ignore in restricted environments
+// Configure reliable DNS servers for SRV record resolution on Windows local resolvers
+if (process.platform === 'win32') {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch {
+    // Ignore in restricted environments
+  }
 }
 
 export async function seedAdmin({
-  email = process.env.ADMIN_EMAIL || 'admin@finscope.local',
-  password = process.env.ADMIN_PASSWORD || 'Admin@FinScope2026!',
+  email = process.env.ADMIN_EMAIL ||
+    (process.env.NODE_ENV === 'production' ? '' : 'admin@finscope.local'),
+  password = process.env.ADMIN_PASSWORD ||
+    (process.env.NODE_ENV === 'production' ? '' : 'Admin@FinScope2026!'),
   name = process.env.ADMIN_NAME || 'System Administrator',
   cost = 12,
 } = {}) {
+  if (!email || !password) {
+    throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be provided in production.');
+  }
   const normalizedEmail = email.trim().toLowerCase();
   let user = await User.findOne({ email: normalizedEmail });
 
@@ -53,7 +60,7 @@ export async function seedAdmin({
 // Direct execution
 if (process.argv[1]?.endsWith('admin.seed.js')) {
   const config = loadConfig();
-  console.log(`Connecting to MongoDB at ${config.mongoUri}...`);
+  console.log('Connecting to MongoDB...');
   mongoose
     .connect(config.mongoUri)
     .then(async () => {

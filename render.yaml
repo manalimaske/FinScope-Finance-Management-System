@@ -1,0 +1,60 @@
+services:
+  - type: web
+    name: finscope-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm run start --workspace=@finscope/server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: finscope-uploads
+      mountPath: /opt/render/project/src/server/uploads
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: 1
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_MAX_RETRIES
+        value: 5
+      - key: DB_RETRY_BASE_MS
+        value: 1000
+      - key: RATE_LIMIT_WINDOW_MS
+        value: 900000
+      - key: RATE_LIMIT_MAX
+        value: 300
+      - key: BCRYPT_COST
+        value: 12
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: true
+      - key: COOKIE_SECURE
+        value: true
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: MAIL_TRANSPORT
+        value: smtp
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_SECURE
+        value: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

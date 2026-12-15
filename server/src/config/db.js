@@ -1,11 +1,13 @@
 import dns from 'node:dns';
 import mongoose from 'mongoose';
 
-// Configure reliable DNS servers for SRV record resolution on Windows / restricted local resolvers
-try {
-  dns.setServers(['8.8.8.8', '1.1.1.1']);
-} catch {
-  // Ignore in restricted environments
+// Configure reliable DNS servers for SRV record resolution on Windows local resolvers
+if (process.platform === 'win32') {
+  try {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+  } catch {
+    // Ignore in restricted environments
+  }
 }
 
 // Treat filter objects built from user input as literal values, so { $ne: x } can't be injected.

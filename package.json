@@ -16,7 +16,8 @@
     "lint": "prettier --check . && npm run lint --workspaces",
     "test": "npm run test --workspaces",
     "build": "npm run build --workspaces",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "verify:deploy": "node scripts/verify-deploy.mjs"
   },
   "devDependencies": {
     "prettier": "3.10.1"
